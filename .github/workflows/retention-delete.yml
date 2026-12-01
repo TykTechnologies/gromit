@@ -1,55 +1,29 @@
 name: Retention delete
 
-# THIS WORKFLOW IS DELIBERATELY INERT.
+# The only step in the retention pipeline that destroys artifacts. It
+# is run by hand, one repo at a time: the rollout starts with
+# tyk-identity-broker, and each further repo is added to the repo choice
+# below and given pkgs.<repo>.allow_delete in a reviewed PR.
 #
-# It is the only step in the retention pipeline that destroys
-# artifacts, and the rollout (TT-17825) is gated: support enablement
-# in place, the launch grace period elapsed, and the first production
-# target is tyk-identity-broker only. Until those preconditions are
-# signed off, this workflow must not be runnable.
+# Always dispatch with delete=false first and review the execution
+# report committed to the plans repo before running with delete=true.
+# Without allow_delete, 'gromit pkgs clean --plan' refuses --delete for
+# the repo however this workflow is invoked, and every other gate (plan
+# age, archive confirmation, fresh-plan agreement, checksum match) is
+# enforced on every run.
 #
-# ENABLING IT is a reviewed PR that replaces the workflow_call trigger
-# below with the real one:
-#
-#   on:
-#     workflow_dispatch:
-#       inputs:
-#         month:
-#           description: 'Plan month to execute (YYYY-MM)'
-#           type: string
-#           required: true
-#         repo:
-#           description: 'Repo to delete from (rollout order: TIB first)'
-#           type: choice
-#           options: [tyk-identity-broker]
-#         delete:
-#           description: 'Actually delete (false = dry run + executed report)'
-#           type: boolean
-#           default: false
-#
-# The same PR (or an earlier one) sets pkgs.<repo>.allow_delete in
-# config/config.yaml; without it the command refuses --delete for the
-# repo regardless of how this workflow is invoked.
-#
-# A cron comes later still, once the manual runs have been reviewed.
-# The schedule only removes the human dispatch; every gate (plan age,
-# archive confirmation, allow_delete, fresh-plan agreement, checksum
-# match) is enforced by 'gromit pkgs clean --plan' on every run.
-#
-# workflow_call with no caller: valid trigger, never fires. Nothing
-# references this workflow, and wiring a caller instead of doing the
-# enablement PR above should be treated as an incident.
+# A cron comes later, once the manual runs have been reviewed.
 on:
-  workflow_call:
+  workflow_dispatch:
     inputs:
       month:
         description: 'Plan month to execute (YYYY-MM)'
         type: string
         required: true
       repo:
-        description: 'Repo to delete from'
-        type: string
-        required: true
+        description: 'Repo to delete from (rollout order: TIB first)'
+        type: choice
+        options: [tyk-identity-broker]
       delete:
         description: 'Actually delete (false = dry run + executed report)'
         type: boolean
