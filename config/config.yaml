@@ -267,6 +267,7 @@ policy:
                 - plugin-compiler
                 - plugin-compiler-ng
                 - docs-preview
+                - pr-no-cache-export
             release-5.3:
               buildenv: 1.24-bullseye
               plugincompiler:
