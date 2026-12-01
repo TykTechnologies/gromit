@@ -927,6 +927,7 @@ pkgs:
     agecutoff: 2160h # 90d
   tyk-identity-broker-unstable:
     notbackup: true
+    allow_delete: true
     agecutoff: 2160h # 90d
   tyk-sync-unstable:
     notbackup: true
