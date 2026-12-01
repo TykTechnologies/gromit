@@ -210,6 +210,25 @@ func gatedClean(cmd *cobra.Command, args []string, planFile string) error {
 	return nil
 }
 
+// filterPlans keeps the plans for the given repos, or all of them when
+// none is given.
+func filterPlans(plans []pkgs.Plan, names []string) []pkgs.Plan {
+	if len(names) == 0 {
+		return plans
+	}
+	only := make(map[string]bool, len(names))
+	for _, n := range names {
+		only[n] = true
+	}
+	var out []pkgs.Plan
+	for _, p := range plans {
+		if only[p.Repo] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 var planSubCmd = &cobra.Command{
 	Use:   "plan <repo>...",
 	Args:  cobra.MinimumNArgs(1),
@@ -264,7 +283,7 @@ checksums, which later execution stages verify before deleting.`,
 }
 
 var mirrorSubCmd = &cobra.Command{
-	Use:   "mirror",
+	Use:   "mirror [repo]...",
 	Short: "Copy the prune-eligible packages from a plan to the S3 archive",
 	Long: `Reads a plan (the JSON from 'pkgs plan --json'), matches each
 prune-eligible package by sha256 against the live repo, and uploads it
@@ -273,6 +292,8 @@ reruns are idempotent. Nothing is ever deleted.
 
 With --verify, every archived object is read back and its hash checked
 against the plan, proving the copy is restorable.
+
+Positional args limit the run to those repos in the plan.
 
 Exits non-zero if any package could not be confirmed archived; such a
 plan must not proceed to deletion.`,
@@ -285,9 +306,13 @@ plan must not proceed to deletion.`,
 		if err != nil {
 			return err
 		}
-		var plans []pkgs.Plan
-		if err := json.Unmarshal(data, &plans); err != nil {
+		var all []pkgs.Plan
+		if err := json.Unmarshal(data, &all); err != nil {
 			return fmt.Errorf("parsing %s: %w", planFile, err)
+		}
+		plans := filterPlans(all, args)
+		if len(plans) == 0 {
+			return fmt.Errorf("no plans in %s matched %v", planFile, args)
 		}
 		store, err := pkgs.NewS3Store(cmd.Context(), bucket)
 		if err != nil {

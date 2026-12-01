@@ -249,3 +249,18 @@ func TestExecuteResultRender(t *testing.T) {
 	assert.Contains(t, out, "not confirmed archived")
 	assert.NotContains(t, out, "DELETED")
 }
+
+func TestExecutePlanDeletesDuplicateListingOnce(t *testing.T) {
+	pp, item, store := execFixture("tyk-test", "1.2.3")
+	announced, fresh := execPlans(pp)
+	announced.Packages = append(announced.Packages, pp)
+	del := &recordingDeleter{}
+
+	res, err := ExecutePlan(context.Background(), announced, fresh, []pc.PackageDetail{item}, store, del.delete,
+		ExecuteConfig{Delete: true, Now: execNow})
+	require.NoError(t, err)
+	assert.Len(t, del.deleted, 1)
+	assert.Equal(t, 1, res.Deleted)
+	assert.Equal(t, 1, res.Skipped)
+	assert.True(t, res.Clean())
+}

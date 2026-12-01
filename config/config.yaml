@@ -905,6 +905,7 @@ pkgs:
   tyk-identity-broker:
     notbackup: false
     dhrepo: tykio/tyk-identity-broker
+    allow_delete: true
     exceptions:
       - v1.1.0 # used in upgrade tests
     agecutoff: 26280h # 3y

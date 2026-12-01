@@ -142,3 +142,21 @@ func TestMirrorPlanNeverOverwrites(t *testing.T) {
 	require.Len(t, res.Failed, 1)
 	assert.Equal(t, other, store.objects[key], "existing object must be untouched")
 }
+
+func TestMirrorPlanArchivesEveryDistroListing(t *testing.T) {
+	// one file published for two distros: ExecutePlan checks each
+	// listing's own key, so both must be archived
+	content := []byte("deb-bytes-shared")
+	pp, item := mirrorFixture(t, "1.2.3", content)
+	pp2, item2 := pp, item
+	pp2.DistroVersion, item2.DistroVersion = "debian/bookworm", "debian/bookworm"
+	plan := Plan{Repo: "tyk-test-repo", Packages: []PlanPackage{pp, pp2}}
+	store := newFakeStore()
+
+	res := MirrorPlan(context.Background(), plan, []pc.PackageDetail{item, item2}, store, true)
+	require.True(t, res.Clean(), "missing: %v failed: %v", res.Missing, res.Failed)
+	assert.Equal(t, 2, res.Mirrored)
+	for _, distro := range []string{"ubuntu/jammy", "debian/bookworm"} {
+		assert.Equal(t, pp.Sha256Sum, store.shas["tyk-test-repo/"+distro+"/"+pp.Filename], distro)
+	}
+}
