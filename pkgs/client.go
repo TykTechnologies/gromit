@@ -234,7 +234,8 @@ func (c *Client) delete(item pc.PackageDetail) error {
 	if err != nil {
 		return fmt.Errorf("http err %s", purl)
 	}
-	if resp.StatusCode != http.StatusOK {
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		b, _ := io.ReadAll(resp.Body)
 		return fmt.Errorf("invalid response: %s err: %q for %s", resp.Status, b, purl)
 	}
