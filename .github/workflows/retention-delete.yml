@@ -65,15 +65,17 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           path: plans-repo
 
-      # The grace period must have really passed: checked against the
-      # date of the plan's last commit in the plans repo and the
-      # dispatched repo's not_before. The command enforces not_before
-      # again for every package.
-      - name: Verify the plan commit is old enough
+      # Before a real deletion the grace period must have really passed:
+      # checked against the date of the plan's last commit in the plans
+      # repo and the dispatched repo's not_before. The command enforces
+      # not_before again. A dry run deletes nothing, so it may run early
+      # to preview the result.
+      - name: Verify the plan and its grace period
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           MONTH: ${{ inputs.month }}
           REPO: ${{ inputs.repo }}
+          DELETE: ${{ inputs.delete }}
         run: |
           set -euo pipefail
           if ! [[ "$MONTH" =~ ^[0-9]{4}-[0-9]{2}$ ]]; then
@@ -93,6 +95,10 @@ jobs:
           if [ -z "$not_before" ]; then
             echo "::error::$REPO is not in $PLAN"
             exit 1
+          fi
+          if [ "$DELETE" != "true" ]; then
+            echo "dry run: not_before $not_before is not enforced"
+            exit 0
           fi
           if [ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \< "$not_before" ]; then
             echo "::error::plan not_before $not_before has not elapsed"
