@@ -84,13 +84,16 @@ func (s *S3Store) Get(ctx context.Context, key string) (io.ReadCloser, error) {
 // packages mean the plan cannot be executed until resolved: a package
 // that is not confirmed archived must never be deleted.
 type MirrorResult struct {
-	Repo     string   `json:"repo"`
-	Kind     string   `json:"kind,omitempty"`
-	Mirrored int      `json:"mirrored"`
-	Skipped  int      `json:"skipped"`
-	Verified int      `json:"verified"`
-	Missing  []string `json:"missing,omitempty"`
-	Failed   []string `json:"failed,omitempty"`
+	Repo     string `json:"repo"`
+	Kind     string `json:"kind,omitempty"`
+	Mirrored int    `json:"mirrored"`
+	Skipped  int    `json:"skipped"`
+	Verified int    `json:"verified"`
+	// Fips counts FIPS packages left out: the retention policy never
+	// archives them
+	Fips    int      `json:"fips"`
+	Missing []string `json:"missing,omitempty"`
+	Failed  []string `json:"failed,omitempty"`
 }
 
 // Clean returns true if every package in the plan is confirmed archived
@@ -100,8 +103,11 @@ func (r MirrorResult) Clean() bool {
 
 func (r MirrorResult) Render() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s: %d mirrored, %d already archived, %d verified\n",
-		r.Repo, r.Mirrored, r.Skipped, r.Verified)
+	fmt.Fprintf(&b, "%s: %d mirrored, %d already archived, %d verified", r.Repo, r.Mirrored, r.Skipped, r.Verified)
+	if r.Fips > 0 {
+		fmt.Fprintf(&b, ", %d FIPS not archived", r.Fips)
+	}
+	b.WriteString("\n")
 	if len(r.Missing) > 0 {
 		src := "packagecloud"
 		if r.Kind == "images" {
@@ -119,7 +125,8 @@ func (r MirrorResult) Render() string {
 // store. Plan entries are matched against the live repo listing by
 // sha256, so a tampered or stale plan cannot cause the wrong bytes to
 // be archived. Packages already in the store with a matching checksum
-// are skipped, making reruns cheap and idempotent. Nothing is deleted.
+// are skipped, making reruns cheap and idempotent. FIPS packages are
+// never archived. Nothing is deleted.
 func MirrorPlan(ctx context.Context, plan Plan, items []pc.PackageDetail, store MirrorStore, verify bool) MirrorResult {
 	res := MirrorResult{Repo: plan.Repo}
 
@@ -132,6 +139,10 @@ func MirrorPlan(ctx context.Context, plan Plan, items []pc.PackageDetail, store 
 	}
 
 	for _, pp := range plan.Packages {
+		if isFIPSPackage(pp.Name) {
+			res.Fips++
+			continue
+		}
 		label := fmt.Sprintf("%s %s %s/%s", pp.Name, pp.Version, pp.DistroVersion, pp.Arch)
 		item, found := live[listingKey(pp.Sha256Sum, pp.DistroVersion, pp.Filename)]
 		if !found {
