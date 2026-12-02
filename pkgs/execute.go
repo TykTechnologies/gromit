@@ -153,6 +153,7 @@ func ExecutePlan(ctx context.Context, announced, fresh Plan, items []pc.PackageD
 		live[listingKey(item.Sha256Sum, item.DistroVersion, item.Filename)] = item
 	}
 
+	seen := make(map[string]bool, len(announced.Packages))
 	for _, pp := range announced.Packages {
 		ep := ExecutedPackage{
 			Name:          pp.Name,
@@ -170,6 +171,14 @@ func ExecutePlan(ctx context.Context, announced, fresh Plan, items []pc.PackageD
 			res.Skipped++
 			res.Packages = append(res.Packages, ep)
 		}
+
+		// A plan can list the same listing twice; deleting it twice fails
+		// the second time.
+		if seen[key] {
+			skip("listed more than once in the plan")
+			continue
+		}
+		seen[key] = true
 
 		if !freshEligible[key] {
 			skip("no longer prune-eligible in the freshly derived plan")

@@ -1,55 +1,28 @@
 name: Retention delete
 
-# THIS WORKFLOW IS DELIBERATELY INERT.
+# The only step in the retention pipeline that destroys artifacts. It
+# is run by hand, one repo at a time: the rollout starts with
+# tyk-identity-broker, and each further repo is added to the repo choice
+# below and given pkgs.<repo>.allow_delete in a reviewed PR.
 #
-# It is the only step in the retention pipeline that destroys
-# artifacts, and the rollout (TT-17825) is gated: support enablement
-# in place, the launch grace period elapsed, and the first production
-# target is tyk-identity-broker only. Until those preconditions are
-# signed off, this workflow must not be runnable.
+# Always dispatch with delete=false first and review the execution
+# report committed to the plans repo before running with delete=true.
+# 'gromit pkgs clean --plan' refuses --delete for a repo without
+# allow_delete, and enforces every other gate (plan age, archive
+# confirmation, fresh-plan agreement, checksum match) on every run.
 #
-# ENABLING IT is a reviewed PR that replaces the workflow_call trigger
-# below with the real one:
-#
-#   on:
-#     workflow_dispatch:
-#       inputs:
-#         month:
-#           description: 'Plan month to execute (YYYY-MM)'
-#           type: string
-#           required: true
-#         repo:
-#           description: 'Repo to delete from (rollout order: TIB first)'
-#           type: choice
-#           options: [tyk-identity-broker]
-#         delete:
-#           description: 'Actually delete (false = dry run + executed report)'
-#           type: boolean
-#           default: false
-#
-# The same PR (or an earlier one) sets pkgs.<repo>.allow_delete in
-# config/config.yaml; without it the command refuses --delete for the
-# repo regardless of how this workflow is invoked.
-#
-# A cron comes later still, once the manual runs have been reviewed.
-# The schedule only removes the human dispatch; every gate (plan age,
-# archive confirmation, allow_delete, fresh-plan agreement, checksum
-# match) is enforced by 'gromit pkgs clean --plan' on every run.
-#
-# workflow_call with no caller: valid trigger, never fires. Nothing
-# references this workflow, and wiring a caller instead of doing the
-# enablement PR above should be treated as an incident.
+# A cron comes later, once the manual runs have been reviewed.
 on:
-  workflow_call:
+  workflow_dispatch:
     inputs:
       month:
         description: 'Plan month to execute (YYYY-MM)'
         type: string
         required: true
       repo:
-        description: 'Repo to delete from'
-        type: string
-        required: true
+        description: 'Repo to delete from (rollout order: TIB first)'
+        type: choice
+        options: [tyk-identity-broker, tyk-identity-broker-unstable, tyk-gateway-unstable, tyk-dashboard-unstable, tyk-pump-unstable, portal-unstable]
       delete:
         description: 'Actually delete (false = dry run + executed report)'
         type: boolean
@@ -66,6 +39,7 @@ permissions:
 jobs:
   delete:
     runs-on: ubuntu-24.04
+    timeout-minutes: 120
     steps:
       - name: Generate GitHub App token
         id: app-token
@@ -92,15 +66,20 @@ jobs:
           path: plans-repo
 
       # The grace period must have really passed: checked against the
-      # plan commit's server-side timestamp in the plans repo, not
-      # against a date inside the file. The command additionally
-      # enforces the plan's own not_before.
+      # date of the plan's last commit in the plans repo and the
+      # dispatched repo's not_before. The command enforces not_before
+      # again for every package.
       - name: Verify the plan commit is old enough
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           MONTH: ${{ inputs.month }}
+          REPO: ${{ inputs.repo }}
         run: |
           set -euo pipefail
+          if ! [[ "$MONTH" =~ ^[0-9]{4}-[0-9]{2}$ ]]; then
+            echo "::error::month must be YYYY-MM"
+            exit 1
+          fi
           PLAN="plans/$MONTH/plan.json"
           if [ ! -f "plans-repo/$PLAN" ]; then
             echo "::error::no plan at $PLAN in the plans repo"
@@ -110,7 +89,11 @@ jobs:
             --jq '.[0].commit.committer.date')
           age_days=$(( ( $(date -u +%s) - $(date -u -d "$committed" +%s) ) / 86400 ))
           echo "plan $PLAN committed $committed (${age_days}d ago)"
-          not_before=$(jq -r '.[0].not_before' "plans-repo/$PLAN")
+          not_before=$(jq -r --arg repo "$REPO" '.[] | select(.repo == $repo) | .not_before' "plans-repo/$PLAN")
+          if [ -z "$not_before" ]; then
+            echo "::error::$REPO is not in $PLAN"
+            exit 1
+          fi
           if [ "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \< "$not_before" ]; then
             echo "::error::plan not_before $not_before has not elapsed"
             exit 1
@@ -149,8 +132,17 @@ jobs:
             --executed "executed-$REPO.json" "$REPO" | tee execute.txt
 
       # Announced versus executed, side by side, is the permanent
-      # audit trail; dry runs are committed too.
+      # audit trail; dry runs are committed too. It runs even when some
+      # deletions failed, since the others did happen.
+      - name: Upload the execution report
+        if: ${{ !cancelled() && hashFiles(format('executed-{0}.json', inputs.repo)) != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: executed-${{ inputs.repo }}
+          path: executed-${{ inputs.repo }}.json
+
       - name: Commit the execution report
+        if: ${{ !cancelled() && hashFiles(format('executed-{0}.json', inputs.repo)) != '' }}
         env:
           MONTH: ${{ inputs.month }}
           REPO: ${{ inputs.repo }}
@@ -165,9 +157,18 @@ jobs:
           git config user.email "gromit-retention@users.noreply.github.com"
           git add "plans/$MONTH"
           git commit -m "Execution report for $REPO ($MONTH)" -m "Generated by $RUN_URL"
-          git push
+          # Other workflows push to the plans repo too.
+          for _ in 1 2 3; do
+            if git push; then
+              exit 0
+            fi
+            git pull --rebase
+          done
+          echo "::error::could not push the execution report; it is attached to this run as an artifact"
+          exit 1
 
       - name: Summarise
+        if: ${{ !cancelled() }}
         env:
           MONTH: ${{ inputs.month }}
           DELETE: ${{ inputs.delete }}
@@ -178,7 +179,7 @@ jobs:
             echo "Plan month: \`$MONTH\`, delete: \`$DELETE\`"
             echo ""
             echo '```'
-            cat execute.txt
+            cat execute.txt 2>/dev/null || echo "(no output)"
             echo '```'
             echo ""
             echo "The execution report was committed next to the plan."

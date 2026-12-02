@@ -123,14 +123,17 @@ func (r MirrorResult) Render() string {
 func MirrorPlan(ctx context.Context, plan Plan, items []pc.PackageDetail, store MirrorStore, verify bool) MirrorResult {
 	res := MirrorResult{Repo: plan.Repo}
 
-	bySha := make(map[string]pc.PackageDetail, len(items))
+	// Keyed per listing, as ExecutePlan checks the archive: the same file
+	// published for several distros is one sha but several listings, and
+	// each needs its own archived copy to be deletable and restorable.
+	live := make(map[string]pc.PackageDetail, len(items))
 	for _, item := range items {
-		bySha[item.Sha256Sum] = item
+		live[listingKey(item.Sha256Sum, item.DistroVersion, item.Filename)] = item
 	}
 
 	for _, pp := range plan.Packages {
 		label := fmt.Sprintf("%s %s %s/%s", pp.Name, pp.Version, pp.DistroVersion, pp.Arch)
-		item, found := bySha[pp.Sha256Sum]
+		item, found := live[listingKey(pp.Sha256Sum, pp.DistroVersion, pp.Filename)]
 		if !found {
 			log.Error().Str("sha256", pp.Sha256Sum).Msgf("%s is in the plan but not in the repo", label)
 			res.Missing = append(res.Missing, label)

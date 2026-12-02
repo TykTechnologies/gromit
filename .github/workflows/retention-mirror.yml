@@ -14,6 +14,11 @@ on:
         type: string
         required: false
         default: ''
+      repo:
+        description: 'Only this packagecloud repo (empty = every repo and the Hub images)'
+        type: string
+        required: false
+        default: ''
 
 concurrency:
   group: retention-mirror
@@ -70,6 +75,7 @@ jobs:
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           MONTH: ${{ inputs.month }}
+          REPO: ${{ inputs.repo }}
         run: |
           set -euo pipefail
           if [ -n "$MONTH" ]; then
@@ -83,11 +89,17 @@ jobs:
             echo "::error::no plan found at $PLAN"
             exit 1
           fi
-          echo "mirroring $PLAN"
-          go run . pkgs mirror --plan "$PLAN" --verify | tee mirror.txt
+          echo "mirroring $PLAN${REPO:+ for $REPO}"
+          if [ -n "$REPO" ]; then
+            go run . pkgs mirror --plan "$PLAN" --verify "$REPO" | tee mirror.txt
+          else
+            go run . pkgs mirror --plan "$PLAN" --verify | tee mirror.txt
+          fi
 
           : > images-mirror.txt
-          if [ -f "$IMAGES" ]; then
+          if [ -n "$REPO" ]; then
+            echo "repo $REPO only; skipping Hub mirror"
+          elif [ -f "$IMAGES" ]; then
             echo "mirroring $IMAGES"
             go run . pkgs images mirror --plan "$IMAGES" --verify | tee images-mirror.txt
           else

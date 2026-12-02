@@ -905,27 +905,33 @@ pkgs:
   tyk-identity-broker:
     notbackup: false
     dhrepo: tykio/tyk-identity-broker
+    allow_delete: true
     exceptions:
       - v1.1.0 # used in upgrade tests
     agecutoff: 26280h # 3y
   tyk-gateway-unstable:
     notbackup: true
+    allow_delete: true
     # packages uploaded before agecutoff will be removed
     agecutoff: 2160h # 90d
   tyk-dashboard-unstable:
     notbackup: true
+    allow_delete: true
     #agecutoff: 1440h # 60d
     agecutoff: 2160h # 90d
   tyk-pump-unstable:
     notbackup: true
+    allow_delete: true
     agecutoff: 2160h # 90d
   tyk-mdcb-unstable:
     agecutoff: 2160h # 90d
   portal-unstable:
     notbackup: true
+    allow_delete: true
     agecutoff: 2160h # 90d
   tyk-identity-broker-unstable:
     notbackup: true
+    allow_delete: true
     agecutoff: 2160h # 90d
   tyk-sync-unstable:
     notbackup: true
