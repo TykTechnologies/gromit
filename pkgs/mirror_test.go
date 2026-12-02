@@ -160,3 +160,23 @@ func TestMirrorPlanArchivesEveryDistroListing(t *testing.T) {
 		assert.Equal(t, pp.Sha256Sum, store.shas["tyk-test-repo/"+distro+"/"+pp.Filename], distro)
 	}
 }
+
+// FIPS builds must never reach the archive; the retention policy
+// excludes them for compliance, and ExecutePlan deletes them without one.
+func TestMirrorPlanNeverArchivesFIPS(t *testing.T) {
+	std, stdItem := mirrorFixture(t, "1.2.3", []byte("std-bytes"))
+	fips, fipsItem := mirrorFixture(t, "1.2.3", []byte("fips-bytes"))
+	fips.Name, fipsItem.Name = "tyk-test-fips", "tyk-test-fips"
+	fips.Filename = "tyk-test-fips_1.2.3_amd64.deb"
+	fipsItem.Filename = fips.Filename
+	plan := Plan{Repo: "tyk-test-repo", Packages: []PlanPackage{std, fips}}
+	store := newFakeStore()
+
+	res := MirrorPlan(context.Background(), plan, []pc.PackageDetail{stdItem, fipsItem}, store, true)
+	require.True(t, res.Clean(), "missing: %v failed: %v", res.Missing, res.Failed)
+	assert.Equal(t, 1, res.Mirrored)
+	assert.Equal(t, 1, res.Verified)
+	assert.Equal(t, 1, res.Fips)
+	assert.NotContains(t, store.objects, "tyk-test-repo/ubuntu/jammy/"+fips.Filename)
+	assert.Contains(t, res.Render(), "1 FIPS not archived")
+}

@@ -288,7 +288,8 @@ var mirrorSubCmd = &cobra.Command{
 	Long: `Reads a plan (the JSON from 'pkgs plan --json'), matches each
 prune-eligible package by sha256 against the live repo, and uploads it
 to the archive bucket. Packages already archived are skipped, so
-reruns are idempotent. Nothing is ever deleted.
+reruns are idempotent. FIPS packages are never archived, as the
+retention policy requires. Nothing is ever deleted.
 
 With --verify, every archived object is read back and its hash checked
 against the plan, proving the copy is restorable.
