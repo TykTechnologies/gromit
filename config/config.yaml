@@ -833,6 +833,7 @@ pkgs:
     # notbackup determines if packages are downloaded before being deleted
     # It is inverted so that if it is omitted from some repo, it will failsafe to false
     notbackup: false
+    allow_delete: true
     # derives the `pkgs plan` cutoff from tracks; the static
     # versioncutoff below still drives `pkgs clean`
     track: gateway
@@ -860,6 +861,7 @@ pkgs:
     versioncutoff: v3
   tyk-dashboard:
     notbackup: false
+    allow_delete: true
     track: gateway
     editions: [ce, ee]
     name: Tyk Dashboard
