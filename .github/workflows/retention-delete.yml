@@ -22,7 +22,7 @@ on:
       repo:
         description: 'Repo to delete from (rollout order: TIB first)'
         type: choice
-        options: [tyk-identity-broker, tyk-identity-broker-unstable, tyk-gateway-unstable, tyk-dashboard-unstable, tyk-pump-unstable, portal-unstable, tyk-pump, tyk-mdcb]
+        options: [tyk-identity-broker, tyk-identity-broker-unstable, tyk-gateway-unstable, tyk-dashboard-unstable, tyk-pump-unstable, portal-unstable, tyk-pump, tyk-mdcb, tyk-gateway, tyk-dashboard]
       delete:
         description: 'Actually delete (false = dry run + executed report)'
         type: boolean
