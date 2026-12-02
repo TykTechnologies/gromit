@@ -91,7 +91,7 @@ type MirrorResult struct {
 	Verified int    `json:"verified"`
 	// Fips counts FIPS packages left out: the retention policy never
 	// archives them
-	Fips    int      `json:"fips"`
+	Fips    int      `json:"fips,omitempty"`
 	Missing []string `json:"missing,omitempty"`
 	Failed  []string `json:"failed,omitempty"`
 }

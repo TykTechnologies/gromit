@@ -108,6 +108,13 @@ jobs:
             filename=${KEY##*/}
             mid=${KEY#"$repo"/}
             distro=${mid%/*}
+            names=$(jq -r --arg repo "$repo" --arg d "$distro" --arg f "$filename" \
+              '.[] | select(.repo==$repo) | .packages[]? | select(.distro_version==$d and .filename==$f) | .name' \
+              plans-repo/plans/*/plan.json | sort -u)
+            if echo "$names" | grep -q -- '-fips$'; then
+              echo "::error::$KEY is FIPS and is never archived"
+              exit 1
+            fi
             sha=$(jq -r --arg repo "$repo" --arg d "$distro" --arg f "$filename" \
               '.[] | select(.repo==$repo) | .packages[]? | select(.distro_version==$d and .filename==$f) | .sha256sum' \
               plans-repo/plans/*/plan.json | sort -u)
