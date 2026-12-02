@@ -880,6 +880,7 @@ pkgs:
     versioncutoff: v3
   tyk-pump:
     notbackup: false
+    allow_delete: true
     dhrepos:
       - tykio/tyk-pump-docker-pub
       - tykio/tyk-pump-fips
@@ -888,6 +889,7 @@ pkgs:
     versioncutoff: v1
   tyk-mdcb:
     notbackup: false
+    allow_delete: true
     dhrepos:
       - tykio/tyk-mdcb-docker
       - tykio/tyk-mdcb-docker-fips
