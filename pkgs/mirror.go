@@ -91,9 +91,12 @@ type MirrorResult struct {
 	Verified int    `json:"verified"`
 	// Fips counts FIPS packages left out: the retention policy never
 	// archives them
-	Fips    int      `json:"fips,omitempty"`
-	Missing []string `json:"missing,omitempty"`
-	Failed  []string `json:"failed,omitempty"`
+	Fips int `json:"fips,omitempty"`
+	// NotBackup counts packages left out because the repo is not
+	// backed up: its plans are deleted without an archive
+	NotBackup int      `json:"not_backup,omitempty"`
+	Missing   []string `json:"missing,omitempty"`
+	Failed    []string `json:"failed,omitempty"`
 }
 
 // Clean returns true if every package in the plan is confirmed archived
@@ -107,6 +110,9 @@ func (r MirrorResult) Render() string {
 	if r.Fips > 0 {
 		fmt.Fprintf(&b, ", %d FIPS not archived", r.Fips)
 	}
+	if r.NotBackup > 0 {
+		fmt.Fprintf(&b, ", %d not archived (notbackup repo)", r.NotBackup)
+	}
 	b.WriteString("\n")
 	if len(r.Missing) > 0 {
 		src := "packagecloud"
@@ -119,6 +125,20 @@ func (r MirrorResult) Render() string {
 		fmt.Fprintf(&b, "  FAILED (%d): %s\n", len(r.Failed), strings.Join(r.Failed, ", "))
 	}
 	return b.String()
+}
+
+// MirrorRepo mirrors one repo's plan with MirrorPlan. A repo that is
+// not backed up is left out without listing it: ExecutePlan deletes
+// its packages without an archive.
+func (r Repos) MirrorRepo(ctx context.Context, plan Plan, list func(repo string) ([]pc.PackageDetail, error), store MirrorStore, verify bool) (MirrorResult, error) {
+	if !r.ShouldBackup(plan.Repo) {
+		return MirrorResult{Repo: plan.Repo, NotBackup: len(plan.Packages)}, nil
+	}
+	items, err := list(plan.Repo)
+	if err != nil {
+		return MirrorResult{}, fmt.Errorf("listing %s: %w", plan.Repo, err)
+	}
+	return MirrorPlan(ctx, plan, items, store, verify), nil
 }
 
 // MirrorPlan copies every prune-eligible package in the plan to the

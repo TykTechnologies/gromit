@@ -80,7 +80,8 @@ Gates enforced with --plan:
   - the repo must set allow_delete in the pkgs config (when --delete is set)
   - a freshly derived plan must still prune each listing
   - the live listing must carry the announced sha256
-  - the archive must hold a verified copy (FIPS: deleted, never archived)
+  - the archive must hold a verified copy (FIPS packages and repos with
+    notbackup: deleted, never archived)
 
 Anything failing a gate is skipped and reported, never deleted.
 --executed writes the announced-versus-executed audit trail; commit it
@@ -183,7 +184,7 @@ func gatedClean(cmd *cobra.Command, args []string, planFile string) error {
 			return fmt.Errorf("re-deriving the plan for %s: %w", plan.Repo, err)
 		}
 		res, err := pkgs.ExecutePlan(cmd.Context(), plan, fresh, items, store, pkgClient.Delete,
-			pkgs.ExecuteConfig{Delete: doDelete, Now: now})
+			repos.ExecuteConfigFor(plan.Repo, doDelete, now))
 		if err != nil {
 			return err
 		}
@@ -289,7 +290,8 @@ var mirrorSubCmd = &cobra.Command{
 prune-eligible package by sha256 against the live repo, and uploads it
 to the archive bucket. Packages already archived are skipped, so
 reruns are idempotent. FIPS packages are never archived, as the
-retention policy requires. Nothing is ever deleted.
+retention policy requires, and neither are repos with notbackup set
+(their packages are temporary builds). Nothing is ever deleted.
 
 With --verify, every archived object is read back and its hash checked
 against the plan, proving the copy is restorable.
@@ -325,12 +327,9 @@ plan must not proceed to deletion.`,
 		g.SetLimit(concurrency)
 		for i, plan := range plans {
 			g.Go(func() error {
-				items, err := pkgClient.ListPackages(plan.Repo)
-				if err != nil {
-					return fmt.Errorf("listing %s: %w", plan.Repo, err)
-				}
-				results[i] = pkgs.MirrorPlan(cmd.Context(), plan, items, store, verify)
-				return nil
+				res, err := repos.MirrorRepo(cmd.Context(), plan, pkgClient.ListPackages, store, verify)
+				results[i] = res
+				return err
 			})
 		}
 		if err := g.Wait(); err != nil {

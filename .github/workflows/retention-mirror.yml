@@ -4,7 +4,8 @@ name: Retention mirror
 # retention plan to the S3 archive bucket, verifying every object.
 # Nothing is deleted: this is the safety net the (separate, later)
 # deletion step depends on - an artifact not confirmed archived is
-# never deleted. FIPS packages and images are planned but never copied.
+# never deleted, except FIPS packages and images and repos with
+# notbackup set (temporary test builds), which are never copied.
 
 on:
   workflow_dispatch:

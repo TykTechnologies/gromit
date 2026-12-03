@@ -20,6 +20,10 @@ type DeleteFunc func(pc.PackageDetail) error
 type ExecuteConfig struct {
 	Delete bool
 	Now    time.Time
+	// NotBackup deletes without an archive copy, for repos whose
+	// packages are temporary builds. The zero value keeps the archive
+	// check, so a caller that does not set it stays fail safe.
+	NotBackup bool
 }
 
 // Executed package actions. Skips are never an error: a skipped
@@ -33,7 +37,8 @@ const (
 
 // ExecutedPackage records the outcome for one announced package
 // listing. Fips marks packages that are deleted without an archive
-// copy, per the compliance position.
+// copy, per the compliance position; NotBackup marks the ones deleted
+// without an archive because the repo is not backed up.
 type ExecutedPackage struct {
 	Name          string `json:"name"`
 	Version       string `json:"version"`
@@ -41,6 +46,7 @@ type ExecutedPackage struct {
 	Filename      string `json:"filename"`
 	Sha256Sum     string `json:"sha256sum"`
 	Fips          bool   `json:"fips,omitempty"`
+	NotBackup     bool   `json:"not_backup,omitempty"`
 	Action        string `json:"action"`
 	Reason        string `json:"reason,omitempty"`
 }
@@ -60,6 +66,9 @@ type ExecuteResult struct {
 	Failed      int `json:"failed"`
 	// Fips counts packages deleted (or would be) without an archive
 	Fips int `json:"fips"`
+	// NotBackup counts non-FIPS packages deleted (or would be) without
+	// an archive because the repo is not backed up
+	NotBackup int `json:"not_backup"`
 
 	Packages []ExecutedPackage `json:"packages,omitempty"`
 }
@@ -78,8 +87,13 @@ func (r ExecuteResult) Render() string {
 		mode = "would delete"
 		n = r.WouldDelete
 	}
-	fmt.Fprintf(&b, "%s: %d %s, %d skipped, %d failed (%d FIPS, no archive)\n",
-		r.Repo, n, mode, r.Skipped, r.Failed, r.Fips)
+	if r.NotBackup > 0 {
+		fmt.Fprintf(&b, "%s: %d %s, %d skipped, %d failed (%d FIPS, %d notbackup, no archive)\n",
+			r.Repo, n, mode, r.Skipped, r.Failed, r.Fips, r.NotBackup)
+	} else {
+		fmt.Fprintf(&b, "%s: %d %s, %d skipped, %d failed (%d FIPS, no archive)\n",
+			r.Repo, n, mode, r.Skipped, r.Failed, r.Fips)
+	}
 	reasons := make(map[string]int)
 	for _, p := range r.Packages {
 		if p.Action == ActionSkipped || p.Action == ActionFailed {
@@ -121,8 +135,9 @@ func listingKey(sha, distro, filename string) string {
 //  3. the listing still exists on packagecloud with the announced
 //     sha256;
 //  4. the archive holds a copy with the announced sha256 (FIPS
-//     packages are exempt: they are deleted, never archived, and the
-//     report flags them).
+//     packages, and every package when cfg.NotBackup is set, are
+//     exempt: they are deleted, never archived, and the report flags
+//     them).
 //
 // Anything that fails a gate is skipped and reported, never deleted.
 // With cfg.Delete false nothing is destroyed and the result records
@@ -163,6 +178,7 @@ func ExecutePlan(ctx context.Context, announced, fresh Plan, items []pc.PackageD
 			Sha256Sum:     pp.Sha256Sum,
 			Fips:          isFIPSPackage(pp.Name),
 		}
+		ep.NotBackup = cfg.NotBackup && !ep.Fips
 		key := listingKey(pp.Sha256Sum, pp.DistroVersion, pp.Filename)
 
 		skip := func(reason string) {
@@ -189,7 +205,7 @@ func ExecutePlan(ctx context.Context, announced, fresh Plan, items []pc.PackageD
 			skip("not on packagecloud with the announced sha256")
 			continue
 		}
-		if !ep.Fips {
+		if !ep.Fips && !ep.NotBackup {
 			archiveKey := fmt.Sprintf("%s/%s/%s", announced.Repo, item.DistroVersion, item.Filename)
 			sha, exists, err := store.Head(ctx, archiveKey)
 			if err != nil {
@@ -208,6 +224,9 @@ func ExecutePlan(ctx context.Context, announced, fresh Plan, items []pc.PackageD
 
 		if ep.Fips {
 			res.Fips++
+		}
+		if ep.NotBackup {
+			res.NotBackup++
 		}
 		if !cfg.Delete {
 			ep.Action = ActionWouldDelete
