@@ -917,29 +917,29 @@ pkgs:
     notbackup: true
     allow_delete: true
     # packages uploaded before agecutoff will be removed
-    agecutoff: 2160h # 90d
+    agecutoff: 720h # 30d
   tyk-dashboard-unstable:
     notbackup: true
     allow_delete: true
     #agecutoff: 1440h # 60d
-    agecutoff: 2160h # 90d
+    agecutoff: 720h # 30d
   tyk-pump-unstable:
     notbackup: true
     allow_delete: true
-    agecutoff: 2160h # 90d
+    agecutoff: 720h # 30d
   tyk-mdcb-unstable:
     agecutoff: 2160h # 90d
   portal-unstable:
     notbackup: true
     allow_delete: true
-    agecutoff: 2160h # 90d
+    agecutoff: 720h # 30d
   tyk-identity-broker-unstable:
     notbackup: true
     allow_delete: true
-    agecutoff: 2160h # 90d
+    agecutoff: 720h # 30d
   tyk-sync-unstable:
     notbackup: true
-    agecutoff: 2160h # 90d
+    agecutoff: 720h # 30d
   # Gateway EE/FIPS (every tag, RCs included), MDCB FIPS and AI Studio
   # Enterprise packages. AI Studio Enterprise releases live only here and
   # customers install them from it, so only pre-releases are pruned.
