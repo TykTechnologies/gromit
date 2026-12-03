@@ -921,8 +921,8 @@ pkgs:
   tyk-dashboard-unstable:
     notbackup: true
     allow_delete: true
-    #agecutoff: 1440h # 60d
-    agecutoff: 2160h # 90d
+    # Shorter than the other unstable repos: its builds are the largest
+    agecutoff: 720h # 30d
   tyk-pump-unstable:
     notbackup: true
     allow_delete: true
