@@ -385,6 +385,7 @@ policy:
                 - plugin-compiler-ng
             release-5.16:
               features:
+                - secret-scan
                 - fips
                 - ee
                 - resolve-dashboard
