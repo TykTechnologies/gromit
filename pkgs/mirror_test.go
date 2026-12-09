@@ -160,3 +160,53 @@ func TestMirrorPlanArchivesEveryDistroListing(t *testing.T) {
 		assert.Equal(t, pp.Sha256Sum, store.shas["tyk-test-repo/"+distro+"/"+pp.Filename], distro)
 	}
 }
+
+// FIPS builds must never reach the archive; the retention policy
+// excludes them for compliance, and ExecutePlan deletes them without one.
+func TestMirrorPlanNeverArchivesFIPS(t *testing.T) {
+	std, stdItem := mirrorFixture(t, "1.2.3", []byte("std-bytes"))
+	fips, fipsItem := mirrorFixture(t, "1.2.3", []byte("fips-bytes"))
+	fips.Name, fipsItem.Name = "tyk-test-fips", "tyk-test-fips"
+	fips.Filename = "tyk-test-fips_1.2.3_amd64.deb"
+	fipsItem.Filename = fips.Filename
+	plan := Plan{Repo: "tyk-test-repo", Packages: []PlanPackage{std, fips}}
+	store := newFakeStore()
+
+	res := MirrorPlan(context.Background(), plan, []pc.PackageDetail{stdItem, fipsItem}, store, true)
+	require.True(t, res.Clean(), "missing: %v failed: %v", res.Missing, res.Failed)
+	assert.Equal(t, 1, res.Mirrored)
+	assert.Equal(t, 1, res.Verified)
+	assert.Equal(t, 1, res.Fips)
+	assert.NotContains(t, store.objects, "tyk-test-repo/ubuntu/jammy/"+fips.Filename)
+	assert.Contains(t, res.Render(), "1 FIPS not archived")
+}
+
+func TestMirrorRepoSkipsNotBackupRepos(t *testing.T) {
+	pp, item := mirrorFixture(t, "1.2.3", []byte("test-build"))
+	repos := Repos{"tyk-test-unstable": {NotBackup: true}, "tyk-test-repo": {}}
+	var listed []string
+	list := func(repo string) ([]pc.PackageDetail, error) {
+		listed = append(listed, repo)
+		return []pc.PackageDetail{item}, nil
+	}
+
+	store := newFakeStore()
+	res, err := repos.MirrorRepo(context.Background(), Plan{Repo: "tyk-test-unstable", Packages: []PlanPackage{pp, pp}}, list, store, true)
+	require.NoError(t, err)
+	assert.True(t, res.Clean())
+	assert.Equal(t, 2, res.NotBackup)
+	assert.Empty(t, listed)
+	assert.Empty(t, store.objects)
+	assert.Equal(t, "tyk-test-unstable: 0 mirrored, 0 already archived, 0 verified, 2 not archived (notbackup repo)\n", res.Render())
+
+	// backed-up and unknown repos are still archived
+	for _, repo := range []string{"tyk-test-repo", "not-configured"} {
+		store := newFakeStore()
+		res, err := repos.MirrorRepo(context.Background(), Plan{Repo: repo, Packages: []PlanPackage{pp}}, list, store, true)
+		require.NoError(t, err)
+		assert.Equal(t, 1, res.Mirrored, repo)
+		assert.Equal(t, 0, res.NotBackup, repo)
+		assert.Len(t, store.objects, 1, repo)
+	}
+	assert.Equal(t, []string{"tyk-test-repo", "not-configured"}, listed)
+}

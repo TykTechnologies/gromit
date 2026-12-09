@@ -108,6 +108,13 @@ jobs:
             filename=${KEY##*/}
             mid=${KEY#"$repo"/}
             distro=${mid%/*}
+            names=$(jq -r --arg repo "$repo" --arg d "$distro" --arg f "$filename" \
+              '.[] | select(.repo==$repo) | .packages[]? | select(.distro_version==$d and .filename==$f) | .name' \
+              plans-repo/plans/*/plan.json | sort -u)
+            if echo "$names" | grep -q -- '-fips$'; then
+              echo "::error::$KEY is FIPS and is never archived"
+              exit 1
+            fi
             sha=$(jq -r --arg repo "$repo" --arg d "$distro" --arg f "$filename" \
               '.[] | select(.repo==$repo) | .packages[]? | select(.distro_version==$d and .filename==$f) | .sha256sum' \
               plans-repo/plans/*/plan.json | sort -u)
@@ -140,7 +147,18 @@ jobs:
           KIND: ${{ steps.plan.outputs.kind }}
         run: |
           set -euo pipefail
-          head=$(aws s3api head-object --bucket "$BUCKET" --key "$KEY")
+          # notbackup repos are deleted without an archive, so a missing
+          # object there is expected and needs a clear answer
+          if ! head=$(aws s3api head-object --bucket "$BUCKET" --key "$KEY"); then
+            echo "state=not-archived" >> "$GITHUB_OUTPUT"
+            repo=${KEY%%/*}
+            if [ "$KIND" = "package" ] && [ "$(REPO="$repo" yq '.pkgs[strenv(REPO)].notbackup // false' config/config.yaml)" = "true" ]; then
+              echo "::error::$repo is a notbackup repo: its packages are not archived. If the package is no longer on packagecloud it cannot be restored"
+            else
+              echo "::error::$KEY could not be read from the archive (see the aws error above)"
+            fi
+            exit 1
+          fi
           storage=$(echo "$head" | jq -r '.StorageClass // "STANDARD"')
           restore=$(echo "$head" | jq -r '.Restore // ""')
           echo "storage class: $storage; restore: ${restore:-none}"
