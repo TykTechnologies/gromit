@@ -40,6 +40,11 @@
             job_result=$(echo "$needs_json" | jq -r --arg job "$job" '.[$job].result')
 
             {{- if has "docs-only" .Branchvals.Features }}
+            # Detection only decides what runs: if it fails or is skipped,
+            # everything runs and those jobs are checked instead.
+            if [[ "$job" == "changes" ]]; then
+              continue
+            fi
             # A docs-only PR skips the build and the tests.
             if [[ "$DOCS_ONLY" == "true" && "$job_result" == "skipped" ]]; then
               continue
