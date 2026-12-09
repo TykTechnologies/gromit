@@ -267,6 +267,7 @@ policy:
                 - plugin-compiler
                 - plugin-compiler-ng
                 - docs-preview
+                - pr-no-cache-export
             release-5.3:
               buildenv: 1.24-bullseye
               plugincompiler:
@@ -599,6 +600,7 @@ policy:
                 # Scan the build folder and the CI image for secrets before
                 # the public push; report only until secret-scan-enforce.
                 - secret-scan
+                - pr-no-cache-export
 
     pgo-services:
       features:
@@ -678,6 +680,7 @@ policy:
               features:
                 - secret-scan
                 - docs-preview
+                - pr-no-cache-export
             release-1.14:
             release-1.14.1:
             release-1.15.0:
@@ -778,6 +781,7 @@ policy:
                 - fips
                 - release-test
                 - docs-preview
+                - pr-no-cache-export
 
     # image-services are pure Go services that build their own container
     # images from per-service Dockerfiles and ship no packages, so they do
@@ -834,6 +838,7 @@ pkgs:
     # notbackup determines if packages are downloaded before being deleted
     # It is inverted so that if it is omitted from some repo, it will failsafe to false
     notbackup: false
+    allow_delete: true
     # derives the `pkgs plan` cutoff from tracks; the static
     # versioncutoff below still drives `pkgs clean`
     track: gateway
@@ -861,6 +866,7 @@ pkgs:
     versioncutoff: v3
   tyk-dashboard:
     notbackup: false
+    allow_delete: true
     track: gateway
     editions: [ce, ee]
     name: Tyk Dashboard

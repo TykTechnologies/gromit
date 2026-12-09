@@ -72,6 +72,12 @@ func (r Repos) ShouldBackup(repoName string) bool {
 	return !repo.NotBackup
 }
 
+// ExecuteConfigFor is the ExecutePlan config for repoName. The archive
+// check is dropped only for a configured repo that sets notbackup.
+func (r Repos) ExecuteConfigFor(repoName string, del bool, now time.Time) ExecuteConfig {
+	return ExecuteConfig{Delete: del, Now: now, NotBackup: !r.ShouldBackup(repoName)}
+}
+
 // Satisfies behaviour depends on the order of the conditionals:
 // 1. Is it a version that should not be deleted?
 // 2. Is it a release in a prereleaseonly repo?
