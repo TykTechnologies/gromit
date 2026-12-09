@@ -474,6 +474,7 @@ policy:
                 - fips
                 - pr-no-cache-export
                 - docs-preview
+                - docs-only
             release-5.3:
               buildenv: 1.24-bullseye
               cgo: false

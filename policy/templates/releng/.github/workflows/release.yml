@@ -50,6 +50,18 @@ jobs:
       contents: read
       pull-requests: read  # dep-guard reads the PR's current labels, so a re-run sees deps-reviewed
 
+{{- if has "docs-only" .Branchvals.Features }}
+
+  # docs_only is 'true' for a PR that changes only Markdown and Go comments;
+  # the build and the tests are then skipped. The full-ci label disables it.
+  changes:
+    uses: TykTechnologies/github-actions/.github/workflows/docs-only.yml@production
+    permissions:
+      contents: read
+    with:
+      runs_on: {{`${{ vars.DEFAULT_RUNNER }}`}}
+{{- end }}
+
 {{- template "goreleaser" . }}
 
 {{- if and (eq .Name "tyk") (has "resolve-dashboard" .Branchvals.Features) }}
