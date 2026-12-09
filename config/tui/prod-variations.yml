@@ -71,7 +71,7 @@ level: # testsuites
                     apimarkers: "not local and not dind"
                     sink: "$ECR/tyk-sink:master"
                     pump: "$ECR/tyk-pump:master"
-                    gwdash: release-5.13
+                    gwdash: release-5.13.9
                   - cache: "valkey9"
                     config: "murmur128"
                     db: "postgres18"
@@ -81,7 +81,7 @@ level: # testsuites
                     config: "sha256"
                     db: "postgres16"
                     apimarkers: "not local and not dind and not sql"
-                    gwdash: release-5.8
+                    gwdash: release-5.17.0
                   - cache: "valkey8"
                     config: "murmur128"
                     db: "postgres17"
@@ -96,7 +96,7 @@ level: # testsuites
                     config: "murmur128"
                     db: "mongo9"
                     apimarkers: "not local and not dind"
-                    gwdash: release-5.8
+                    gwdash: master
               tyk-pro:
                 envfiles:
                   - cache: "redis8"
@@ -148,8 +148,8 @@ level: # testsuites
               tyk-analytics:
                 envfiles:
                   - gwdash: master
-                  - gwdash: release-5.8
-                  - gwdash: release-5.13
+                  - gwdash: release-5.13.9
+                  - gwdash: release-5.17.0
   ui:
     level: # branches
       default:
@@ -174,11 +174,11 @@ level: # testsuites
                   - cache: "valkey8"
                     config: "murmur128"
                     db: "postgres15"
-                    gwdash: release-5.13
+                    gwdash: release-5.13.9
                   - cache: "redis7"
                     config: "murmur128"
                     db: "mongo8"
-                    gwdash: release-5.8
+                    gwdash: release-5.17.0
                   - cache: "redis8"
                     config: "sha256"
                     db: "postgres17"
@@ -192,7 +192,7 @@ level: # testsuites
                   - cache: "valkey7"
                     config: "sha256"
                     db: "mongo9"
-                    gwdash: release-5.8
+                    gwdash: master
           workflow_dispatch:
             level: # repo
               tyk-analytics:
