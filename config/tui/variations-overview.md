@@ -26,8 +26,8 @@ closest ancestor that defines one (ultimately falling back to the top-level defa
 | api | master | schedule | tyk-pro | redis8 | postgres18 | sha256 | New entry (gwdash master) |
 | ui | default | workflow_dispatch / pull_request / push | tyk-analytics, tyk-pro | redis7 | mongo7 | sha256 | Falls back to global top-level default (no branch/trigger override) |
 | ui | master | pull_request | tyk-analytics | redis7 | mongo7 | sha256 | Falls back to global default (no override at this level) |
-| ui | master | pull_request | tyk-pro | redis8 | mongo8 | sha256 | 1st override matrix entry (gwdash release-5.12) |
-| ui | master | pull_request | tyk-pro | valkey7 | postgres17 | murmur128 | 2nd override matrix entry (gwdash release-5.8) |
+| ui | master | pull_request | tyk-pro | redis8 | mongo8 | sha256 | 1st override matrix entry (gwdash master) |
+| ui | master | pull_request | tyk-pro | valkey7 | postgres17 | murmur128 | 2nd override matrix entry (gwdash master) |
 | ui | master | schedule | tyk-analytics | valkey8 | mongo7 | murmur128 | 1st scheduled matrix entry (gwdash release-5.13.9) |
 | ui | master | schedule | tyk-analytics | redis7 | mongo8 | murmur128 | 2nd scheduled matrix entry (gwdash release-5.17.0) |
 | ui | master | schedule | tyk-analytics | valkey9 | mongo9 | sha256 | 3rd scheduled matrix entry (gwdash master) |
@@ -53,8 +53,8 @@ closest ancestor that defines one (ultimately falling back to the top-level defa
 | lts-version | master | schedule | tyk-analytics | — (inherited) | — (inherited) | — (inherited) | Only overrides `gwdash` (master / release-5.13.9 / release-5.17.0); cache/db/config inherited from ancestor default |
 | ui | default | workflow_dispatch / pull_request / push | tyk-analytics, tyk-pro | redis7 | mongo7 | sha256 | Falls back to global top-level default |
 | ui | master | pull_request | tyk-analytics | redis7 | mongo7 | sha256 | Falls back to global default (no override) |
-| ui | master | pull_request | tyk-pro | redis8 | mongo8 | sha256 | 1st override matrix entry (gwdash release-5.12) |
-| ui | master | pull_request | tyk-pro | valkey7 | postgres17 | murmur128 | 2nd override matrix entry (gwdash release-5.8) |
+| ui | master | pull_request | tyk-pro | redis8 | mongo8 | sha256 | 1st override matrix entry (gwdash master) |
+| ui | master | pull_request | tyk-pro | valkey7 | postgres17 | murmur128 | 2nd override matrix entry (gwdash master) |
 | ui | master | schedule | tyk-analytics | valkey8 | postgres15 | murmur128 | 1st scheduled matrix entry (gwdash release-5.13.9) |
 | ui | master | schedule | tyk-analytics | redis7 | mongo8 | murmur128 | 2nd scheduled matrix entry (gwdash release-5.17.0) |
 | ui | master | schedule | tyk-analytics | redis8 | postgres17 | sha256 | 3rd scheduled matrix entry (gwdash master) |
@@ -75,7 +75,7 @@ Every supported MongoDB major keeps at least one leg (TT-18537):
 | Version | Where |
 |---|---|
 | mongo7 | `api / master / pull_request / tyk-pro` (gwdash release-5.13); `ui` default, `master/pull_request/tyk-analytics` and `push` via the global default |
-| mongo8 | `api / master / schedule / tyk-analytics` (gwdash release-5.13.9); `ui / master / schedule / tyk-analytics` (gwdash release-5.17.0); `ui / master / pull_request / tyk-pro` (gwdash release-5.12) |
+| mongo8 | `api / master / schedule / tyk-analytics` (gwdash release-5.13.9); `ui / master / schedule / tyk-analytics` (gwdash release-5.17.0); `ui / master / pull_request / tyk-pro` (gwdash master) |
 | mongo9 | `api` and `ui` `/ master / schedule / tyk-analytics`, two legs each, both on gwdash master |
 
 MongoDB 9.0 went GA on 2026-09-30; it is scheduled-only for now, so pull-request

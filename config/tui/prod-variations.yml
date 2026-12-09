@@ -129,7 +129,7 @@ level: # testsuites
                     config: "murmur128"
                     db: "postgres16"
                     apimarkers: "not local and not dind and not sql"
-                    gwdash: release-5.8
+                    gwdash: master
           push:
             level: # repos
               tyk:
@@ -204,11 +204,11 @@ level: # testsuites
                   - cache: "redis8"
                     config: "sha256"
                     db: "mongo8"
-                    gwdash: release-5.12
+                    gwdash: master
                   - cache: "valkey7"
                     config: "murmur128"
                     db: "postgres17"
-                    gwdash: release-5.8
+                    gwdash: master
           push:
             level: # repos
               tyk-analytics:
