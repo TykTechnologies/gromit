@@ -37,12 +37,22 @@ jobs:
     permissions:
       contents: read
       pull-requests: read # dep-guard reads the PR's current labels, so a re-run sees deps-reviewed
+  # docs_only is 'true' for a PR that changes only Markdown and Go comments;
+  # the build and the tests are then skipped. The full-ci label disables it.
+  changes:
+    uses: TykTechnologies/github-actions/.github/workflows/docs-only.yml@production
+    permissions:
+      contents: read
+    with:
+      runs_on: ${{ vars.DEFAULT_RUNNER }}
   goreleaser:
     needs:
       - dep-guard
+      - changes
     if: |
       !cancelled() &&
       (needs.dep-guard.result == 'success' || needs.dep-guard.result == 'skipped') &&
+      needs.changes.outputs.docs_only != 'true' &&
       github.event.pull_request.draft == false
     name: '${{ matrix.golang_cross }}'
     runs-on: ${{ vars.BUILD_RUNNER || vars.DEFAULT_RUNNER }}
@@ -630,10 +640,12 @@ jobs:
     name: Aggregated CI Status
     runs-on: ${{ vars.DEFAULT_RUNNER }}
     # Dynamically determine which jobs to depend on based on repository configuration
-    needs: [dep-guard, goreleaser]
+    needs: [dep-guard, changes, goreleaser]
     if: ${{ always() && github.event_name == 'pull_request' }}
     steps:
       - name: Aggregate results
+        env:
+          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
         run: |
           failed=()
           # Get the needs context as JSON once
@@ -642,6 +654,15 @@ jobs:
           # Loop through all jobs in the needs context
           for job in $(echo "$needs_json" | jq -r 'keys[]'); do
             job_result=$(echo "$needs_json" | jq -r --arg job "$job" '.[$job].result')
+            # Detection only decides what runs: if it fails or is skipped,
+            # everything runs and those jobs are checked instead.
+            if [[ "$job" == "changes" ]]; then
+              continue
+            fi
+            # A docs-only PR skips the build and the tests.
+            if [[ "$DOCS_ONLY" == "true" && "$job_result" == "skipped" ]]; then
+              continue
+            fi
 
             if [[ "$job_result" != "success" ]]; then
               failed+=("$job")
@@ -687,12 +708,17 @@ jobs:
   release-tests:
     needs:
       - goreleaser
+      - changes
+    # Runs for a docs-only PR too: release-tests.yml then skips its jobs, so
+    # the required checks inside it still report (as skipped).
     if: |
       !cancelled() &&
-      needs.goreleaser.result == 'success'
+      (needs.goreleaser.result == 'success' || needs.changes.outputs.docs_only == 'true')
     permissions:
       id-token: write # This is required for requesting the JWT
       contents: read # This is required for actions/checkout
       actions: read # This is required for the report_logs job in the called workflow
     uses: ./.github/workflows/release-tests.yml
+    with:
+      docs_only: ${{ needs.changes.outputs.docs_only == 'true' }}
     secrets: inherit
