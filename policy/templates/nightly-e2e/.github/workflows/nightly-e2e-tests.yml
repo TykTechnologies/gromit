@@ -63,7 +63,10 @@ jobs:
 {{- end }}
   report_logs:
     runs-on: {{`${{ vars.DEFAULT_RUNNER }}`}}
-    needs: [test-controller-ui, test-controller-api]
+    needs:
+{{- range $test := .Branchvals.Tests }}
+      - {{ $test }}-tests
+{{- end }}
     if: always()
     name: Report GH Logs on Failure
     permissions:
