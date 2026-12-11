@@ -17,6 +17,13 @@ name: Retention scheduled delete
 # agreement, checksum match, and the archive copy for backed-up repos)
 # and every report lands next to its plan.
 #
+# Each preview is announced in the team Slack channel, so there is a
+# window to turn auto_delete off before the real run. Failures and stuck
+# plans alert there too; a stuck plan alerts daily until someone acts,
+# and so does a run that fails before it writes a report (refused at
+# the plan age check, packagecloud or S3 errors). Nothing is deleted in
+# either case.
+#
 # Repos without auto_delete are still executed by hand.
 on:
   schedule:
@@ -38,6 +45,7 @@ jobs:
       plans: ${{ steps.due.outputs.plans }}
       count: ${{ steps.due.outputs.count }}
       stuck: ${{ steps.due.outputs.stuck }}
+      previews: ${{ steps.due.outputs.previews }}
     steps:
       - name: Generate GitHub App token
         id: app-token
@@ -77,6 +85,7 @@ jobs:
             echo "plans=$(jq -c .due <<<"$out")"
             echo "count=$(jq '.due | length' <<<"$out")"
             echo "stuck=$(jq '.stuck | length' <<<"$out")"
+            echo "previews=$(jq -r '[.due[] | select(.delete | not) | "\(.repo) (\(.month))"] | join(", ")' <<<"$out")"
           } >> "$GITHUB_OUTPUT"
           {
             echo "## Due retention plans"
@@ -128,6 +137,31 @@ jobs:
                   "text": {
                     "type": "mrkdwn",
                     "text": "*Retention scheduled delete needs attention:* a step failed, or ${{ needs.due.outputs.stuck }} plan(s) are stuck after repeated failed runs. Anything that failed a gate was skipped, not deleted. Reports are committed to artifact-retention-plans; if that push failed, the report is attached to the run as an artifact.\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Run>"
+                  }
+                }
+              ]
+            }
+
+  # The preview is only a review window if people know about it.
+  preview-notice:
+    needs: [due, delete]
+    if: ${{ !cancelled() && needs.due.outputs.previews != '' }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Slack notice (team)
+        uses: slackapi/slack-github-action@af78098f536edbc4de71162a307590698245be95 # v3.0.1
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {
+              "channel": "${{ secrets.NONFUNC_SLACK_CHANNEL }}",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Retention deletion preview committed* for ${{ needs.due.outputs.previews }}. The scheduled run deletes these packages in about a day, unless `auto_delete` is turned off for the repo in gromit's config first. <https://github.com/TykTechnologies/artifact-retention-plans/commits/master|Review the reports> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Run>"
                   }
                 }
               ]

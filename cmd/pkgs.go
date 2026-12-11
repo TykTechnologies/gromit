@@ -370,6 +370,15 @@ Only the ledger is read. The scheduled workflow passes each step to the
 same deletion workflow a person would run, which re-checks every gate.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dir, _ := cmd.Flags().GetString("plans")
+		// A shallow clone gives every plan the newest commit's date, so
+		// every plan would look too young and nothing would ever be due.
+		shallow, err := exec.Command("git", "-C", dir, "rev-parse", "--is-shallow-repository").Output()
+		if err != nil {
+			return fmt.Errorf("%s is not a git checkout of the plans repo: %w", dir, err)
+		}
+		if strings.TrimSpace(string(shallow)) != "false" {
+			return fmt.Errorf("%s is a shallow clone; plan commit dates need the full history", dir)
+		}
 		committed := func(month string) (time.Time, error) {
 			out, err := exec.Command("git", "-C", dir, "log", "-1", "--format=%cI", "--", filepath.Join(month, "plan.json")).Output()
 			if err != nil {
