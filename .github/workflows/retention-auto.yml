@@ -4,12 +4,18 @@ name: Retention scheduled delete
 # once they are due, so pruning does not wait for someone to start it.
 #
 # The ledger decides what runs: 'gromit pkgs due' reads the plans repo
-# and lists, for each repo with both allow_delete and auto_delete, the
-# newest committed plan past its not_before that has no successful real
-# execution report yet. Each one goes through Retention delete with
-# delete=true, one at a time, so every gate of a manual run applies
-# (plan commit age, not_before, fresh-plan agreement, checksum match,
-# archive confirmation) and the report is committed next to the plan.
+# and, for each repo with both allow_delete and auto_delete, picks the
+# newest committed plan past its not_before whose commit is at least 30
+# days old. Like a manual rollout, each plan gets a dry run first, whose
+# report is committed to the ledger as the preview; the real run follows
+# on a later day, once that preview is at least 20 hours old. A plan
+# with a successful real run is done; one whose real runs failed three
+# times is reported as stuck instead of retried.
+#
+# Every step goes through Retention delete, one repo at a time, so the
+# gates of a manual run apply (plan commit age, not_before, fresh-plan
+# agreement, checksum match, and the archive copy for backed-up repos)
+# and every report lands next to its plan.
 #
 # Repos without auto_delete are still executed by hand.
 on:
@@ -31,6 +37,7 @@ jobs:
     outputs:
       plans: ${{ steps.due.outputs.plans }}
       count: ${{ steps.due.outputs.count }}
+      stuck: ${{ steps.due.outputs.stuck }}
     steps:
       - name: Generate GitHub App token
         id: app-token
@@ -54,6 +61,7 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           path: plans-repo
           persist-credentials: false
+          fetch-depth: 0 # plan commit dates gate the deletion
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -64,14 +72,17 @@ jobs:
         id: due
         run: |
           set -euo pipefail
-          plans=$(go run . pkgs due --plans plans-repo/plans)
-          count=$(jq length <<<"$plans")
-          echo "plans=$plans" >> "$GITHUB_OUTPUT"
-          echo "count=$count" >> "$GITHUB_OUTPUT"
+          out=$(go run . pkgs due --plans plans-repo/plans)
+          {
+            echo "plans=$(jq -c .due <<<"$out")"
+            echo "count=$(jq '.due | length' <<<"$out")"
+            echo "stuck=$(jq '.stuck | length' <<<"$out")"
+          } >> "$GITHUB_OUTPUT"
           {
             echo "## Due retention plans"
             echo ""
-            jq -r 'if length == 0 then "Nothing is due." else .[] | "- `\(.month)` \(.repo)" end' <<<"$plans"
+            jq -r 'if (.due | length) == 0 then "Nothing is due." else .due[] | "- `\(.month)` \(.repo): \(if .delete then "delete" else "dry run (preview)" end)" end' <<<"$out"
+            jq -r '.stuck[] | "- **stuck** `\(.month)` \(.repo): \(.attempts) failed real runs, needs a person"' <<<"$out"
           } >> "$GITHUB_STEP_SUMMARY"
 
   delete:
@@ -91,7 +102,7 @@ jobs:
     with:
       month: ${{ matrix.plan.month }}
       repo: ${{ matrix.plan.repo }}
-      delete: true
+      delete: ${{ matrix.plan.delete }}
     secrets:
       PROBE_APP_ID: ${{ secrets.PROBE_APP_ID }}
       PROBE_APP_PRIVATE_KEY: ${{ secrets.PROBE_APP_PRIVATE_KEY }}
@@ -100,7 +111,7 @@ jobs:
 
   alert:
     needs: [due, delete]
-    if: failure()
+    if: failure() || needs.due.outputs.stuck != '0'
     runs-on: ubuntu-24.04
     steps:
       - name: Slack alert (team)
@@ -116,7 +127,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Retention scheduled delete failed.* Anything that failed a gate was skipped, not deleted; the execution reports are in artifact-retention-plans.\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Run>"
+                    "text": "*Retention scheduled delete needs attention:* a step failed, or ${{ needs.due.outputs.stuck }} plan(s) are stuck after repeated failed runs. Anything that failed a gate was skipped, not deleted. Reports are committed to artifact-retention-plans; if that push failed, the report is attached to the run as an artifact.\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Run>"
                   }
                 }
               ]

@@ -14,8 +14,9 @@ name: Retention delete
 # archive copy.
 #
 # Retention scheduled delete (retention-auto.yml) calls this workflow
-# with delete=true for the committed plans that are due in repos with
-# pkgs.<repo>.auto_delete; every gate above applies to those runs too.
+# for repos with pkgs.<repo>.auto_delete, following the same order: a
+# dry run whose report is committed first, the real run on a later day.
+# Every gate above applies to those runs too.
 on:
   workflow_call:
     inputs:

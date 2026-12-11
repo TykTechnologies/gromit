@@ -19,9 +19,15 @@ func TestRetentionAutoCallsTheGatedDelete(t *testing.T) {
 
 	var wf struct {
 		Jobs map[string]struct {
-			Uses     string                 `yaml:"uses"`
-			With     map[string]any         `yaml:"with"`
-			Steps    []struct{ Run string } `yaml:"steps"`
+			Uses    string            `yaml:"uses"`
+			If      string            `yaml:"if"`
+			Secrets map[string]string `yaml:"secrets"`
+			With    map[string]any    `yaml:"with"`
+			Steps   []struct {
+				Run  string         `yaml:"run"`
+				Uses string         `yaml:"uses"`
+				With map[string]any `yaml:"with"`
+			} `yaml:"steps"`
 			Strategy struct {
 				MaxParallel int            `yaml:"max-parallel"`
 				FailFast    bool           `yaml:"fail-fast"`
@@ -38,6 +44,9 @@ func TestRetentionAutoCallsTheGatedDelete(t *testing.T) {
 	assert.Equal(t, "${{ fromJSON(needs.due.outputs.plans) }}", del.Strategy.Matrix["plan"], "only plans listed by 'pkgs due' may run")
 	assert.Equal(t, "${{ matrix.plan.month }}", del.With["month"])
 	assert.Equal(t, "${{ matrix.plan.repo }}", del.With["repo"])
+	assert.Equal(t, "${{ matrix.plan.delete }}", del.With["delete"], "whether to delete must come from 'pkgs due', which requires a preview first")
+	assert.Equal(t, "needs.due.outputs.count != '0'", del.If)
+	assert.ElementsMatch(t, []string{"PROBE_APP_ID", "PROBE_APP_PRIVATE_KEY", "ARCHIVE_ROLE_ARN", "PACKAGECLOUD_TOKEN"}, keys(del.Secrets), "pass only the secrets the delete needs")
 
 	due, ok := wf.Jobs["due"]
 	require.True(t, ok, "due job missing")
@@ -48,6 +57,22 @@ func TestRetentionAutoCallsTheGatedDelete(t *testing.T) {
 		}
 	}
 	assert.True(t, found, "the due list must come from the plans repo checkout")
+
+	fullHistory := false
+	for _, s := range due.Steps {
+		if s.With["repository"] == "TykTechnologies/artifact-retention-plans" && s.With["fetch-depth"] == 0 {
+			fullHistory = true
+		}
+	}
+	assert.True(t, fullHistory, "the plans repo needs its history: plan commit dates gate the deletion")
+}
+
+func keys(m map[string]string) []string {
+	var k []string
+	for key := range m {
+		k = append(k, key)
+	}
+	return k
 }
 
 func TestRetentionDeleteIsCallable(t *testing.T) {

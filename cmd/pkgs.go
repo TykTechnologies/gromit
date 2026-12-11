@@ -19,6 +19,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/TykTechnologies/gromit/pkgs"
@@ -351,23 +354,47 @@ plan must not proceed to deletion.`,
 var dueSubCmd = &cobra.Command{
 	Use:   "due",
 	Short: "List the committed plans that are due for scheduled deletion",
-	Long: `Reads the plans repo checkout and prints, as JSON, one {month, repo}
-pair per repo that has both allow_delete and auto_delete set, whose
-newest committed plan has passed its not_before, and that has no
-successful real execution report in the ledger yet.
+	Long: `Reads a checkout of the plans repo (with its git history) and prints,
+as JSON, what the scheduled deletion should do next for each repo with
+both allow_delete and auto_delete:
 
-Only the ledger is read. The scheduled workflow passes each pair to the
-same deletion step a person would run, which re-checks every gate.`,
+  {"due": [{"month": ..., "repo": ..., "delete": false|true}],
+   "stuck": [{"month": ..., "repo": ..., "attempts": n}]}
+
+A plan is considered once its not_before has passed and its commit is at
+least 30 days old. It gets a dry run first, so the preview is in the
+ledger, and a real run once that preview is at least 20 hours old. A
+plan whose real runs failed three times is listed as stuck.
+
+Only the ledger is read. The scheduled workflow passes each step to the
+same deletion workflow a person would run, which re-checks every gate.`,
 	RunE: func(cmd *cobra.Command, args []string) error {
 		dir, _ := cmd.Flags().GetString("plans")
-		due, err := pkgs.DuePlans(dir, *repos, time.Now().UTC())
+		committed := func(month string) (time.Time, error) {
+			out, err := exec.Command("git", "-C", dir, "log", "-1", "--format=%cI", "--", filepath.Join(month, "plan.json")).Output()
+			if err != nil {
+				return time.Time{}, err
+			}
+			s := strings.TrimSpace(string(out))
+			if s == "" {
+				return time.Time{}, fmt.Errorf("no commit found for %s/plan.json; is the checkout shallow?", month)
+			}
+			return time.Parse(time.RFC3339, s)
+		}
+		due, stuck, err := pkgs.DuePlans(dir, *repos, time.Now().UTC(), committed)
 		if err != nil {
 			return err
 		}
 		if due == nil {
 			due = []pkgs.DuePlan{}
 		}
-		return json.NewEncoder(cmd.OutOrStdout()).Encode(due)
+		if stuck == nil {
+			stuck = []pkgs.StuckPlan{}
+		}
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
+			Due   []pkgs.DuePlan   `json:"due"`
+			Stuck []pkgs.StuckPlan `json:"stuck"`
+		}{due, stuck})
 	},
 }
 
