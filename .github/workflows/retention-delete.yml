@@ -13,8 +13,30 @@ name: Retention delete
 # FIPS packages and repos with notbackup set are deleted without an
 # archive copy.
 #
-# A cron comes later, once the manual runs have been reviewed.
+# Retention scheduled delete (retention-auto.yml) calls this workflow
+# with delete=true for the committed plans that are due in repos with
+# pkgs.<repo>.auto_delete; every gate above applies to those runs too.
 on:
+  workflow_call:
+    inputs:
+      month:
+        type: string
+        required: true
+      repo:
+        type: string
+        required: true
+      delete:
+        type: boolean
+        default: false
+    secrets:
+      PROBE_APP_ID:
+        required: true
+      PROBE_APP_PRIVATE_KEY:
+        required: true
+      ARCHIVE_ROLE_ARN:
+        required: true
+      PACKAGECLOUD_TOKEN:
+        required: true
   workflow_dispatch:
     inputs:
       month:

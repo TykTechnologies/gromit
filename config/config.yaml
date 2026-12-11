@@ -927,21 +927,25 @@ pkgs:
   tyk-dashboard-unstable:
     notbackup: true
     allow_delete: true
+    auto_delete: true
     #agecutoff: 1440h # 60d
     agecutoff: 2160h # 90d
   tyk-pump-unstable:
     notbackup: true
     allow_delete: true
+    auto_delete: true
     agecutoff: 2160h # 90d
   tyk-mdcb-unstable:
     agecutoff: 2160h # 90d
   portal-unstable:
     notbackup: true
     allow_delete: true
+    auto_delete: true
     agecutoff: 2160h # 90d
   tyk-identity-broker-unstable:
     notbackup: true
     allow_delete: true
+    auto_delete: true
     agecutoff: 2160h # 90d
   tyk-sync-unstable:
     notbackup: true

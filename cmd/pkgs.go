@@ -47,7 +47,8 @@ You can perform maintenance using this command tree.`,
 		if err != nil {
 			log.Fatal().Err(err).Msg("Could not load repo config")
 		}
-		if cmd.Name() == "images" || (cmd.Parent() != nil && cmd.Parent().Name() == "images") {
+		// due only reads the plans repo; it needs no packagecloud access.
+		if cmd.Name() == "due" || cmd.Name() == "images" || (cmd.Parent() != nil && cmd.Parent().Name() == "images") {
 			return
 		}
 		pcToken := os.Getenv("PACKAGECLOUD_TOKEN")
@@ -347,6 +348,29 @@ plan must not proceed to deletion.`,
 	},
 }
 
+var dueSubCmd = &cobra.Command{
+	Use:   "due",
+	Short: "List the committed plans that are due for scheduled deletion",
+	Long: `Reads the plans repo checkout and prints, as JSON, one {month, repo}
+pair per repo that has both allow_delete and auto_delete set, whose
+newest committed plan has passed its not_before, and that has no
+successful real execution report in the ledger yet.
+
+Only the ledger is read. The scheduled workflow passes each pair to the
+same deletion step a person would run, which re-checks every gate.`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		dir, _ := cmd.Flags().GetString("plans")
+		due, err := pkgs.DuePlans(dir, *repos, time.Now().UTC())
+		if err != nil {
+			return err
+		}
+		if due == nil {
+			due = []pkgs.DuePlan{}
+		}
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(due)
+	},
+}
+
 var retirementSubCmd = &cobra.Command{
 	Use:   "retirement",
 	Short: "Render the public retired-versions table from a plan",
@@ -548,6 +572,7 @@ func init() {
 	pkgsCmd.AddCommand(planSubCmd)
 	pkgsCmd.AddCommand(mirrorSubCmd)
 	pkgsCmd.AddCommand(retirementSubCmd)
+	pkgsCmd.AddCommand(dueSubCmd)
 	rootCmd.AddCommand(pkgsCmd)
 
 	pkgsCmd.PersistentFlags().String("owner", "tyk", "PackageCloud repo owner")
@@ -570,6 +595,9 @@ func init() {
 	mirrorSubCmd.Flags().String("bucket", "tyk-artifact-archive", "S3 bucket to archive to")
 	mirrorSubCmd.Flags().Bool("verify", false, "Read every archived object back and check its hash")
 	mirrorSubCmd.Flags().Int("concurrency", 3, "Repos to mirror in parallel")
+
+	dueSubCmd.Flags().String("plans", "", "The plans directory of an artifact-retention-plans checkout")
+	dueSubCmd.MarkFlagRequired("plans")
 
 	retirementSubCmd.Flags().String("plan", "", "Plan file from 'pkgs plan --json'")
 	retirementSubCmd.MarkFlagRequired("plan")

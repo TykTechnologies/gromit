@@ -1,0 +1,123 @@
+name: Retention scheduled delete
+
+# Executes the retention plans committed to artifact-retention-plans
+# once they are due, so pruning does not wait for someone to start it.
+#
+# The ledger decides what runs: 'gromit pkgs due' reads the plans repo
+# and lists, for each repo with both allow_delete and auto_delete, the
+# newest committed plan past its not_before that has no successful real
+# execution report yet. Each one goes through Retention delete with
+# delete=true, one at a time, so every gate of a manual run applies
+# (plan commit age, not_before, fresh-plan agreement, checksum match,
+# archive confirmation) and the report is committed next to the plan.
+#
+# Repos without auto_delete are still executed by hand.
+on:
+  schedule:
+    - cron: '30 7 * * *' # 07:30 UTC daily
+  workflow_dispatch:
+
+concurrency:
+  group: retention-auto
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  due:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      plans: ${{ steps.due.outputs.plans }}
+      count: ${{ steps.due.outputs.count }}
+    steps:
+      - name: Generate GitHub App token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0 # zizmor: ignore[github-app] owner-wide token, scoping tracked separately
+        with:
+          app-id: ${{ secrets.PROBE_APP_ID }}
+          private-key: ${{ secrets.PROBE_APP_PRIVATE_KEY }}
+          owner: TykTechnologies
+          repositories: artifact-retention-plans
+          permission-contents: read
+
+      - name: Checkout gromit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checkout plans repo
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: TykTechnologies/artifact-retention-plans
+          token: ${{ steps.app-token.outputs.token }}
+          path: plans-repo
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: List due plans
+        id: due
+        run: |
+          set -euo pipefail
+          plans=$(go run . pkgs due --plans plans-repo/plans)
+          count=$(jq length <<<"$plans")
+          echo "plans=$plans" >> "$GITHUB_OUTPUT"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Due retention plans"
+            echo ""
+            jq -r 'if length == 0 then "Nothing is due." else .[] | "- `\(.month)` \(.repo)" end' <<<"$plans"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  delete:
+    needs: due
+    if: needs.due.outputs.count != '0'
+    strategy:
+      # One repo at a time, like the manual rollout, and one failure
+      # does not stop the other repos.
+      max-parallel: 1
+      fail-fast: false
+      matrix:
+        plan: ${{ fromJSON(needs.due.outputs.plans) }}
+    permissions:
+      id-token: write # OIDC handshake with AWS, in the called workflow
+      contents: read
+    uses: ./.github/workflows/retention-delete.yml
+    with:
+      month: ${{ matrix.plan.month }}
+      repo: ${{ matrix.plan.repo }}
+      delete: true
+    secrets:
+      PROBE_APP_ID: ${{ secrets.PROBE_APP_ID }}
+      PROBE_APP_PRIVATE_KEY: ${{ secrets.PROBE_APP_PRIVATE_KEY }}
+      ARCHIVE_ROLE_ARN: ${{ secrets.ARCHIVE_ROLE_ARN }}
+      PACKAGECLOUD_TOKEN: ${{ secrets.PACKAGECLOUD_TOKEN }}
+
+  alert:
+    needs: [due, delete]
+    if: failure()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Slack alert (team)
+        uses: slackapi/slack-github-action@af78098f536edbc4de71162a307590698245be95 # v3.0.1
+        with:
+          method: chat.postMessage
+          token: ${{ secrets.SLACK_BOT_TOKEN }}
+          payload: |
+            {
+              "channel": "${{ secrets.NONFUNC_SLACK_CHANNEL }}",
+              "blocks": [
+                {
+                  "type": "section",
+                  "text": {
+                    "type": "mrkdwn",
+                    "text": "*Retention scheduled delete failed.* Anything that failed a gate was skipped, not deleted; the execution reports are in artifact-retention-plans.\n<${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Run>"
+                  }
+                }
+              ]
+            }
