@@ -482,57 +482,46 @@ policy:
             release-5.8:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.8.15:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.13:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.13.1:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.13.2:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.13.4:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.14:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.14.0:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.15:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.15.0:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
             release-5.16:
               cgo: false
               features:
-                - nightly-e2e
                 - fips
 
         portal:
