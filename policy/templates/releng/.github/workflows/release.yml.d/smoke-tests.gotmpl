@@ -38,14 +38,27 @@
   release-tests:
     needs:
       - goreleaser
+    {{- if has "docs-only" .Branchvals.Features }}
+      - changes
+    # Runs for a docs-only PR too: release-tests.yml then skips its jobs, so
+    # the required checks inside it still report (as skipped).
+    if: |
+      !cancelled() &&
+      (needs.goreleaser.result == 'success' || needs.changes.outputs.docs_only == 'true')
+    {{- else }}
     if: |
       !cancelled() &&
       needs.goreleaser.result == 'success'
+    {{- end }}
     permissions:
       id-token: write   # This is required for requesting the JWT
       contents: read    # This is required for actions/checkout
       actions: read    # This is required for the report_logs job in the called workflow
     uses: ./.github/workflows/release-tests.yml
+    {{- if has "docs-only" .Branchvals.Features }}
+    with:
+      docs_only: {{`${{ needs.changes.outputs.docs_only == 'true' }}`}}
+    {{- end }}
     secrets: inherit
   {{ end }} {{/* release-test */}}
 {{ end }} {{/* smoke-tests */}}

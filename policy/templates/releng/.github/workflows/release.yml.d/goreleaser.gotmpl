@@ -2,9 +2,15 @@
   goreleaser:
     needs:
       - dep-guard
+    {{- if has "docs-only" .Branchvals.Features }}
+      - changes
+    {{- end }}
     if: |
       !cancelled() &&
       (needs.dep-guard.result == 'success' || needs.dep-guard.result == 'skipped') &&
+    {{- if has "docs-only" .Branchvals.Features }}
+      needs.changes.outputs.docs_only != 'true' &&
+    {{- end }}
       github.event.pull_request.draft == false
     name: '{{`${{ matrix.golang_cross }}`}}'
     {{/* 8x runner for the heavy build (tyk-analytics + tyk) via vars.WARP_RUNNER_8X_X64,
@@ -299,6 +305,8 @@
         with:
           path: dist
           enforce: {{ if has "secret-scan-enforce" .Branchvals.Features }}"true"{{ else }}"false"{{ end }}
+          {{/* Public repos have public logs: show only counts there, so a finding's location is not published. */ -}}
+          report-details: {{`${{ github.event.repository.private && 'true' || 'false' }}`}}
 
       {{/* Same uploads as the goreleaser publishers: every Linux package of each build, from dist/artifacts.json. Fails if there is nothing to upload, so a tag never silently ships without packages. The packagecloud CLI does not retry, so one transient 5xx would fail the release. Each distro is pushed on its own and retried up to three times. Retrying the whole file instead would make the CLI yank and re-push every distro that already succeeded, and a failure then would leave those distros empty. */ -}}
       - name: Publish packages
@@ -520,6 +528,8 @@
         with:
           image: {{printf "%s/%s@%s" `${{ steps.ecr.outputs.registry }}` $bv.CIRepo (printf "%s_%s%s" `${{ steps.ci_push` $b `.outputs.digest }}`)}}
           enforce: {{ if has "secret-scan-enforce" $r.Branchvals.Features }}"true"{{ else }}"false"{{ end }}
+          {{/* Public repos have public logs: show only counts there, so a finding's location is not published. */ -}}
+          report-details: {{`${{ github.event.repository.private && 'true' || 'false' }}`}}
 {{- end }}
 
       - name: Docker metadata for {{ $b }} tag push
