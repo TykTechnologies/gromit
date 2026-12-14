@@ -602,6 +602,7 @@ policy:
                 # the public push; report only until secret-scan-enforce.
                 - secret-scan
                 - pr-no-cache-export
+                - docs-only
 
     pgo-services:
       features:
@@ -682,6 +683,7 @@ policy:
                 - secret-scan
                 - docs-preview
                 - pr-no-cache-export
+                - docs-only
             release-1.14:
             release-1.14.1:
             release-1.15.0:
@@ -720,6 +722,7 @@ policy:
             master:
               features:
                 - secret-scan
+                - docs-only
         tyk-sink:
           exposeports: 80
           binary: tyk-sink
@@ -783,6 +786,7 @@ policy:
                 - release-test
                 - docs-preview
                 - pr-no-cache-export
+                - docs-only
 
     # image-services are pure Go services that build their own container
     # images from per-service Dockerfiles and ship no packages, so they do
