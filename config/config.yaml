@@ -386,6 +386,7 @@ policy:
                 - plugin-compiler-ng
             release-5.16:
               features:
+                - secret-scan
                 - fips
                 - ee
                 - resolve-dashboard
@@ -474,6 +475,7 @@ policy:
                 - fips
                 - pr-no-cache-export
                 - docs-preview
+                - docs-only
             release-5.3:
               buildenv: 1.24-bullseye
               cgo: false

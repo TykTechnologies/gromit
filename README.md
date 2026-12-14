@@ -554,6 +554,7 @@ Features control which template directories get rendered and provide conditional
 | `nightly-e2e` | Nightly end-to-end test workflow |
 | `el7-pgo-build` | Legacy EL7 build support |
 | `default-distros` | Uses hardcoded distro list instead of TUI service |
+| `docs-only` | Release workflow skips the build and tests for PRs that change only Markdown and Go comments (`docs-only.yml` from github-actions; `full-ci` label forces a full run). Needs `release-tests.yml` with a `docs_only` input when `release-test` is on |
 
 ## Template Structure
 
