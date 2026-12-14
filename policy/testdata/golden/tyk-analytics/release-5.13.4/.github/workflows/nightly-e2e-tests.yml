@@ -343,7 +343,9 @@ jobs:
           execution_status: ${{ steps.test_execution.outcome }}
   report_logs:
     runs-on: ${{ vars.DEFAULT_RUNNER }}
-    needs: [test-controller-ui, test-controller-api]
+    needs:
+      - ui-tests
+      - api-tests
     if: always()
     name: Report GH Logs on Failure
     permissions:
