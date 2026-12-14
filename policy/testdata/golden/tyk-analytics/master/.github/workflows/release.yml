@@ -262,6 +262,7 @@ jobs:
         with:
           path: dist
           enforce: "false"
+          report-details: ${{ github.event.repository.private && 'true' || 'false' }}
       - name: Publish packages
         if: startsWith(github.ref, 'refs/tags/')
         timeout-minutes: 60
@@ -438,6 +439,7 @@ jobs:
         with:
           image: ${{ steps.ecr.outputs.registry }}/tyk-analytics-fips@${{ steps.ci_push_fips.outputs.digest }}
           enforce: "false"
+          report-details: ${{ github.event.repository.private && 'true' || 'false' }}
       - name: Docker metadata for fips tag push
         id: tag_metadata_fips
         if: startsWith(github.ref, 'refs/tags')
@@ -607,6 +609,7 @@ jobs:
         with:
           image: ${{ steps.ecr.outputs.registry }}/tyk-analytics@${{ steps.ci_push_std.outputs.digest }}
           enforce: "false"
+          report-details: ${{ github.event.repository.private && 'true' || 'false' }}
       - name: Docker metadata for std tag push
         id: tag_metadata_std
         if: startsWith(github.ref, 'refs/tags')
