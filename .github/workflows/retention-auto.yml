@@ -161,7 +161,7 @@ jobs:
                   "type": "section",
                   "text": {
                     "type": "mrkdwn",
-                    "text": "*Retention deletion preview committed* for ${{ needs.due.outputs.previews }}. The scheduled run deletes these packages in about a day, unless `auto_delete` is turned off for the repo in gromit's config first. <https://github.com/TykTechnologies/artifact-retention-plans/commits/master|Review the reports> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Run>"
+                    "text": "*Retention deletion preview* for ${{ needs.due.outputs.previews }}. Each repo whose dry-run report is committed to the ledger is deleted by a scheduled run at least 20 hours later, unless `auto_delete` is turned off for the repo in gromit's config first. ${{ needs.delete.result != 'success' && '*A step in this run failed:* check the run. A repo whose preview was not committed is previewed again on the next run. ' || '' }}<https://github.com/TykTechnologies/artifact-retention-plans/commits/master|Review the reports> · <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|Run>"
                   }
                 }
               ]
