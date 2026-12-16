@@ -19,6 +19,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/TykTechnologies/gromit/pkgs"
@@ -47,7 +50,8 @@ You can perform maintenance using this command tree.`,
 		if err != nil {
 			log.Fatal().Err(err).Msg("Could not load repo config")
 		}
-		if cmd.Name() == "images" || (cmd.Parent() != nil && cmd.Parent().Name() == "images") {
+		// due only reads the plans repo; it needs no packagecloud access.
+		if cmd.Name() == "due" || cmd.Name() == "images" || (cmd.Parent() != nil && cmd.Parent().Name() == "images") {
 			return
 		}
 		pcToken := os.Getenv("PACKAGECLOUD_TOKEN")
@@ -347,6 +351,62 @@ plan must not proceed to deletion.`,
 	},
 }
 
+var dueSubCmd = &cobra.Command{
+	Use:   "due",
+	Short: "List the committed plans that are due for scheduled deletion",
+	Long: `Reads a checkout of the plans repo (with its git history) and prints,
+as JSON, what the scheduled deletion should do next for each repo with
+both allow_delete and auto_delete:
+
+  {"due": [{"month": ..., "repo": ..., "delete": false|true}],
+   "stuck": [{"month": ..., "repo": ..., "attempts": n}]}
+
+A plan is considered once its not_before has passed and its commit is at
+least 30 days old. It gets a dry run first, so the preview is in the
+ledger, and a real run once that preview is at least 20 hours old. A
+plan whose real runs failed three times is listed as stuck.
+
+Only the ledger is read. The scheduled workflow passes each step to the
+same deletion workflow a person would run, which re-checks every gate.`,
+	RunE: func(cmd *cobra.Command, args []string) error {
+		dir, _ := cmd.Flags().GetString("plans")
+		// A shallow clone gives every plan the newest commit's date, so
+		// every plan would look too young and nothing would ever be due.
+		shallow, err := exec.Command("git", "-C", dir, "rev-parse", "--is-shallow-repository").Output()
+		if err != nil {
+			return fmt.Errorf("%s is not a git checkout of the plans repo: %w", dir, err)
+		}
+		if strings.TrimSpace(string(shallow)) != "false" {
+			return fmt.Errorf("%s is a shallow clone; plan commit dates need the full history", dir)
+		}
+		committed := func(month string) (time.Time, error) {
+			out, err := exec.Command("git", "-C", dir, "log", "-1", "--format=%cI", "--", filepath.Join(month, "plan.json")).Output()
+			if err != nil {
+				return time.Time{}, err
+			}
+			s := strings.TrimSpace(string(out))
+			if s == "" {
+				return time.Time{}, fmt.Errorf("no commit found for %s/plan.json; is the checkout shallow?", month)
+			}
+			return time.Parse(time.RFC3339, s)
+		}
+		due, stuck, err := pkgs.DuePlans(dir, *repos, time.Now().UTC(), committed)
+		if err != nil {
+			return err
+		}
+		if due == nil {
+			due = []pkgs.DuePlan{}
+		}
+		if stuck == nil {
+			stuck = []pkgs.StuckPlan{}
+		}
+		return json.NewEncoder(cmd.OutOrStdout()).Encode(struct {
+			Due   []pkgs.DuePlan   `json:"due"`
+			Stuck []pkgs.StuckPlan `json:"stuck"`
+		}{due, stuck})
+	},
+}
+
 var retirementSubCmd = &cobra.Command{
 	Use:   "retirement",
 	Short: "Render the public retired-versions table from a plan",
@@ -548,6 +608,7 @@ func init() {
 	pkgsCmd.AddCommand(planSubCmd)
 	pkgsCmd.AddCommand(mirrorSubCmd)
 	pkgsCmd.AddCommand(retirementSubCmd)
+	pkgsCmd.AddCommand(dueSubCmd)
 	rootCmd.AddCommand(pkgsCmd)
 
 	pkgsCmd.PersistentFlags().String("owner", "tyk", "PackageCloud repo owner")
@@ -570,6 +631,9 @@ func init() {
 	mirrorSubCmd.Flags().String("bucket", "tyk-artifact-archive", "S3 bucket to archive to")
 	mirrorSubCmd.Flags().Bool("verify", false, "Read every archived object back and check its hash")
 	mirrorSubCmd.Flags().Int("concurrency", 3, "Repos to mirror in parallel")
+
+	dueSubCmd.Flags().String("plans", "", "The plans directory of an artifact-retention-plans checkout")
+	dueSubCmd.MarkFlagRequired("plans")
 
 	retirementSubCmd.Flags().String("plan", "", "Plan file from 'pkgs plan --json'")
 	retirementSubCmd.MarkFlagRequired("plan")
