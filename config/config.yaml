@@ -544,8 +544,10 @@ policy:
             release-5.17:
               cgo: false
               features:
+                - secret-scan
                 - nightly-e2e
                 - fips
+                - pr-no-cache-export
 
         portal:
           exposeports: 80
