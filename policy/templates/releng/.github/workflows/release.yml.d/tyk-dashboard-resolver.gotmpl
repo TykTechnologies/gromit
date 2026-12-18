@@ -412,8 +412,6 @@
           file: ci/Dockerfile.distroless
           platforms: {{`${{ steps.platform.outputs.platform }}`}}
           push: true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
           tags: {{`${{ steps.ecr.outputs.registry }}/tyk-analytics:tyk-${{ github.event.pull_request.number }}`}}
           labels: |
             org.opencontainers.image.title=Tyk Dashboard (Custom Build for PR)

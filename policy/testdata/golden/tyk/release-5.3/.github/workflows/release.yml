@@ -236,8 +236,6 @@ jobs:
           provenance: mode=max
           sbom: true
           outputs: type=image,push=true,compression=gzip,force-compression=true,oci-mediatypes=true
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
           tags: ${{ steps.ci_metadata_std.outputs.tags }}
           labels: ${{ steps.ci_metadata_std.outputs.labels }}
           build-args: |
@@ -313,7 +311,6 @@ jobs:
           file: ci/Dockerfile.distroless
           provenance: mode=max
           sbom: true
-          cache-from: type=gha
           outputs: type=image,push=true,compression=gzip,force-compression=true,oci-mediatypes=true
           tags: ${{ steps.tag_metadata_std.outputs.tags }}
           labels: ${{ steps.tag_metadata_std.outputs.labels }}
