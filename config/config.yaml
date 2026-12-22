@@ -391,6 +391,13 @@ policy:
                 - ee
                 - resolve-dashboard
                 - plugin-compiler-ng
+            release-5.17:
+              features:
+                - secret-scan
+                - fips
+                - ee
+                - resolve-dashboard
+                - plugin-compiler-ng
         tyk-analytics:
           pcrepo: tyk-dashboard-unstable
           dhrepo: tykio/tyk-dashboard
@@ -534,6 +541,13 @@ policy:
               features:
                 - nightly-e2e
                 - fips
+            release-5.17:
+              cgo: false
+              features:
+                - secret-scan
+                - nightly-e2e
+                - fips
+                - pr-no-cache-export
 
         portal:
           exposeports: 80
@@ -826,7 +840,7 @@ policy:
 tracks:
   # gateway covers Gateway and Dashboard, which share the 5.x train
   gateway:
-    current_feature: "5.16"
+    current_feature: "5.17"
     current_lts: "5.13"
     lts_minus_1: "5.8"
 
