@@ -957,8 +957,12 @@ pkgs:
     notbackup: true
     allow_delete: true
     agecutoff: 2160h # 90d
+  # Some Sync releases (2.0.2, 2.0.3, 2.1.8, 2.2.0, 2.2.2) were published
+  # only here and customers install them from it, so only pre-releases are
+  # pruned, as for tyk-ee-unstable.
   tyk-sync-unstable:
     notbackup: true
+    prereleaseonly: true
     agecutoff: 2160h # 90d
   # Gateway EE/FIPS (every tag, RCs included), MDCB FIPS and AI Studio
   # Enterprise packages. AI Studio Enterprise releases live only here and

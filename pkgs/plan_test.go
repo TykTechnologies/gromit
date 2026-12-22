@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/TykTechnologies/gromit/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	pc "github.com/tyklabs/packagecloud/api/v1"
@@ -171,4 +172,26 @@ func TestBuildPlanBadTrack(t *testing.T) {
 		testTracks, []pc.PackageDetail{pkg("1.0.0", 0)}, planNow, planGrace)
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no released packages")
+}
+
+// Repos that also hold releases customers install from them must prune
+// only pre-releases, however old the release.
+func TestReleaseHoldingReposArePrereleaseOnly(t *testing.T) {
+	config.LoadConfig("")
+	repos, err := LoadConfig()
+	require.NoError(t, err)
+	for _, name := range []string{"tyk-ee-unstable", "tyk-sync-unstable"} {
+		cfg, ok := (*repos)[name]
+		require.True(t, ok, name)
+		assert.True(t, cfg.PrereleaseOnly, name)
+
+		items := []pc.PackageDetail{
+			pkg("2.0.2", 700*24*time.Hour),     // old release: retained
+			pkg("2.3.0~rc2", 200*24*time.Hour), // old pre-release: pruned
+		}
+		plan, err := BuildPlan(name, cfg, testTracks, items, planNow, planGrace)
+		require.NoError(t, err)
+		require.Len(t, plan.Packages, 1, name)
+		assert.Equal(t, "2.3.0~rc2", plan.Packages[0].Version, name)
+	}
 }
